@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kas Pembangunan Masjid Nurul Iman Senggigi</title>
+<meta name="description" content="Laporan kas pembangunan Masjid Nurul Iman Senggigi: saldo, pemasukan per RT, dan pengeluaran secara terbuka.">
+<meta property="og:title" content="Kas Pembangunan Masjid Nurul Iman Senggigi">
+<meta property="og:description" content="Lihat saldo, pemasukan per RT, dan pengeluaran pembangunan masjid.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#157347">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🕌%3C/text%3E%3C/svg%3E">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --bg:#f3f7f4;--card:#fff;--tx:#14261c;--mu:#5d6f65;--pr:#157347;--in:#157347;--out:#c62828;--bd:#d9e4dd}
@@ -77,19 +83,25 @@ const CI=['Infaq/Sedekah Warga','Donatur Tetap','Donasi Perantau','Kotak Amal/Ju
 const CO=['Material','Upah Tukang/Pekerja','Konsumsi Pekerja','Peralatan','Transportasi','Perizinan/Administrasi','Listrik & Air','Lainnya'];
 const BL=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const KEY='kas_masjid_nurul_iman_v1';
-let me='',mail='',sb=null,ready=false,err='',S={target:500000000,tx:[]},admin=false,view='dash',F={from:'',to:'',rt:'',cat:''};
-const today=()=>new Date().toISOString().slice(0,10);
+let lastSig='',me='',mail='',sb=null,ready=false,err='',S={target:500000000,tx:[],trash:[]},admin=false,view='dash',F={from:'',to:'',rt:'',cat:''};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
 const num=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 const rp=n=>'Rp '+num(n);
 const tgl=d=>{const[y,m,x]=d.split('-');return +x+' '+BL[m-1]+' '+y};
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-async function db(f){try{const{error}=await f();if(error)throw error;return true}catch(e){await info('Gagal menyimpan',esc(e.message||'Pastikan Anda sudah masuk sebagai bendahara.'));return false}}
+async function db(f,need){try{const{error,data}=await f();if(error)throw error;if(need&&!(data&&data.length))throw new Error('Tidak ada data yang berubah. Pastikan Anda masuk sebagai bendahara dan tambah-edit-log.sql sudah dijalankan.');return true}catch(e){await info('Gagal menyimpan',esc(e.message||'Pastikan Anda sudah masuk sebagai bendahara.'));return false}}
+async function ambil(tbl){let all=[];
+ for(let i=0;;i+=1000){const r=await sb.from(tbl).select('*').order('tanggal',{ascending:false}).order('id').range(i,i+999);if(r.error)throw r.error;all=all.concat(r.data);if(r.data.length<1000)break}return all}
 async function refresh(){
- if(!sb)return;
- try{const r=await sb.from(admin?'transaksi':'transaksi_publik').select('*').order('tanggal',{ascending:false});if(r.error)throw r.error;
- S.tx=r.data.map(x=>({id:x.id,t:x.tipe,d:x.tanggal,a:Number(x.nominal),rt:x.rt==null?'':x.rt,c:x.kategori,n:x.nama,k:x.keterangan||'',an:!!x.anonim,b:x.bukti_path||'',o:x.dicatat_oleh||''}));
- const g=await sb.from('pengaturan').select('target').eq('id',1).maybeSingle();if(g.data)S.target=Number(g.data.target);err=''}catch(e){err=e.message||'tidak diketahui'}
- ready=true;render()}
+ if(!sb)return;let ch=false;
+ try{const rd=await ambil(admin?'transaksi':'transaksi_publik');
+  const all=rd.map(x=>({id:x.id,t:x.tipe,d:x.tanggal,a:Number(x.nominal),rt:x.rt==null?'':x.rt,c:x.kategori,n:x.nama,k:x.keterangan||'',an:!!x.anonim,b:x.bukti_path||'',o:x.dicatat_oleh||'',u:x.diubah_pada||'',uo:x.diubah_oleh||'',dh:x.dihapus_pada||'',dho:x.dihapus_oleh||''}));
+  const nx=all.filter(x=>!x.dh),tr=all.filter(x=>x.dh).sort((a,b)=>a.dh<b.dh?1:-1);
+  const g=await sb.from('pengaturan').select('target').eq('id',1).maybeSingle();const tg=g.data?Number(g.data.target):S.target;
+  const sig=JSON.stringify([nx,tr,tg,admin,me,mail]);ch=sig!==lastSig||err!==''||!ready;lastSig=sig;S.tx=nx;S.trash=tr;S.target=tg;err=''}
+ catch(e){const m=e.message||'tidak diketahui';ch=err!==m||!ready;err=m}
+ ready=true;if(ch)render()}
 async function init(){
  if(!window.supabase||SUPABASE_URL.startsWith('ISI')){err='Aplikasi belum disambungkan ke Supabase. Isi SUPABASE_URL dan SUPABASE_KEY di bagian atas berkas (lihat PANDUAN.md).';ready=true;render();return}
  let base='';try{base=new URL(SUPABASE_URL.trim()).origin}catch(e){}
@@ -124,29 +136,30 @@ async function ensureNama(){if(me||!admin)return;
  const v=await dlg({t:'Nama Anda',b:'<p class="k">Nama ini akan tercatat di setiap transaksi yang Anda input, misalnya "Bpk. Hasan (Bendahara)".</p><input id="nm" placeholder="Nama / jabatan">',y:'Simpan',get:o=>o.querySelector('#nm').value});
  if(v)await setNama(v)}
 async function toggleLogin(){
- if(admin){await sb.auth.signOut();admin=false;if(view==='set')view='dash';await refresh();return}
+ if(admin){await sb.auth.signOut();admin=false;if(['set','sampah','riwayat'].includes(view))view='dash';await refresh();return}
  if(!sb){info('Belum tersambung','Isi pengaturan Supabase terlebih dahulu (lihat PANDUAN.md).');return}
  const v=await dlg({t:'Masuk Bendahara',b:'<label>Email</label><input type="email" id="em" autocomplete="username"><label>Kata sandi</label><input type="password" id="pw" autocomplete="current-password">',y:'Masuk',get:o=>({e:o.querySelector('#em').value.trim(),p:o.querySelector('#pw').value})});
  if(!v)return;
  const{error}=await sb.auth.signInWithPassword({email:v.e,password:v.p});
  if(error){const m=(error.message||'').toLowerCase();
   info('Gagal masuk',m.includes('invalid login')?'Email atau kata sandi salah, atau akun ini belum dibuat di Supabase (Authentication > Users).':m.includes('not confirmed')?'Akun belum dikonfirmasi. Di Supabase: Authentication > Users, klik akun tersebut lalu pilih Confirm email, atau buat ulang dengan mencentang Auto Confirm User.':'Pesan dari server: '+esc(error.message))}else{const g=await sb.auth.getSession();setMe(g.data.session);render();await ensureNama()}}
-let fo=false;
-function newTx(t){view=t=='in'?'masuk':'keluar';fo=true;render();scrollTo(0,0)}
-function go(v){view=v;fo=false;render();scrollTo(0,0)}
+let fo=false,ed=null,rv=null,RL=50;const Q={in:{q:'',n:50},out:{q:'',n:50}};
+function newTx(t){view=t=='in'?'masuk':'keluar';fo=true;ed=null;render();scrollTo(0,0)}
+function go(v){view=v;fo=false;ed=null;if(v=='riwayat'){rv=null;RL=50;loadRiw()}render();scrollTo(0,0)}
 function render(){
+ if(!admin&&['set','sampah','riwayat'].includes(view))view='dash';
  document.getElementById('mode').textContent=admin?'🟢 Masuk sebagai '+(me||mail||'Bendahara'):'Tampilan Warga (lihat saja)';
  document.getElementById('lg').textContent=admin?'Keluar':'Masuk Bendahara';
  const tabs=[['dash','🏠','Ringkasan'],['masuk','📥','Kas Masuk'],['keluar','📤','Kas Keluar'],['lap','📄','Laporan']];if(admin)tabs.push(['set','⚙️','Atur']);
- document.getElementById('nav').innerHTML=tabs.map(t=>`<button class="${view==t[0]?'on':''}" onclick="go('${t[0]}')"><span>${t[1]}</span>${t[2]}</button>`).join('');
- document.getElementById('app').innerHTML=(err?`<div class="card ot"><b>Gagal memuat data:</b> ${esc(err)}</div>`:'')+(ready?{dash,masuk:()=>list('in'),keluar:()=>list('out'),lap,set}[view]():'<div class="card">Memuat data…</div>')}
+ document.getElementById('nav').innerHTML=tabs.map(t=>`<button class="${view==t[0]||(t[0]=='set'&&(view=='sampah'||view=='riwayat'))?'on':''}" onclick="go('${t[0]}')"><span>${t[1]}</span>${t[2]}</button>`).join('');
+ document.getElementById('app').innerHTML=(err?`<div class="card ot"><b>Gagal memuat data:</b> ${esc(err)}</div>`:'')+(ready?{dash,masuk:()=>list('in'),keluar:()=>list('out'),lap,set,sampah,riwayat}[view]():'<div class="card">Memuat data…</div>')}
 function dash(){
  const a=sum(S.tx,'in'),b=sum(S.tx,'out'),pct=Math.min(100,a/S.target*100);
- const tot=RT.map((n,i)=>S.tx.filter(x=>x.t=='in'&&x.rt==i).reduce((s,x)=>s+x.a,0));const mx=Math.max(...tot,1);
+ const tot=RT.map((n,i)=>S.tx.filter(x=>x.t=='in'&&x.rt===i).reduce((s,x)=>s+x.a,0));const mx=Math.max(...tot,1);
  const mon={};S.tx.forEach(x=>{const m=x.d.slice(0,7);mon[m]=mon[m]||{i:0,o:0};mon[m][x.t=='in'?'i':'o']+=x.a});
  const ms=Object.keys(mon).sort(),mm=Math.max(...ms.flatMap(m=>[mon[m].i,mon[m].o]),1);
  const last=[...S.tx].sort((x,y)=>x.d<y.d?1:-1).slice(0,10);
- return `${admin?`<div class="card" style="border-color:var(--pr)">🟢 Masuk sebagai <b>${esc(me||'Bendahara')}</b><br><small class="k">${esc(mail)}${me?'':' · belum ada nama tampilan (atur di menu Atur)'}</small></div>`:''}<div class="card hero"><div class="k">Saldo Kas Saat Ini</div><div class="v">${rp(a-b)}</div></div>
+ return `${admin?`<div class="card" style="border-color:var(--pr)">🟢 Masuk sebagai <b>${esc(me||'Bendahara')}</b><br><small class="k">${esc(mail)}${me?'':' · belum ada nama tampilan (atur di menu Atur)'}</small></div>`:''}${admin&&bkDue()?`<div class="card" style="border-color:var(--out)">⚠️ Sudah waktunya backup bulanan. <button class="x" style="color:var(--pr)" onclick="go('set')">Buka menu Atur</button></div>`:''}<div class="card hero"><div class="k">Saldo Kas Saat Ini</div><div class="v">${rp(a-b)}</div></div>
  <div class="g2"><div class="card"><div class="k">Uang Masuk</div><div class="v in" style="font-size:18px">${rp(a)}</div></div>
  <div class="card"><div class="k">Uang Keluar</div><div class="v ot" style="font-size:18px">${rp(b)}</div></div></div>
  ${admin?`<button class="btn big" onclick="newTx('in')">+ Catat Pemasukan</button><button class="btn big out" onclick="newTx('out')">+ Catat Pengeluaran</button>`:''}
@@ -157,23 +170,32 @@ function dash(){
  <div class="bar"><i style="width:${mon[m].i/mm*100}%"></i></div><div class="k in">Masuk ${rp(mon[m].i)}</div>
  <div class="bar"><i style="width:${mon[m].o/mm*100}%;background:var(--out)"></i></div><div class="k ot">Keluar ${rp(mon[m].o)}</div></div>`}).join('')}</div>
  <div class="card"><h2>10 Transaksi Terbaru</h2>${last.map(row).join('')}</div>`}
-function row(x){return `<div class="item"><div><b>${esc(x.t=='in'?nm(x):x.n)}</b><small>${tgl(x.d)} · ${esc(x.c)}${x.t=='in'?' · '+RT[x.rt]:''}</small>${x.k?`<small>${esc(x.k)}</small>`:''}${x.o?`<small>✍️ Dicatat: ${esc(x.o)}</small>`:''}</div>
- <div style="text-align:right"><b class="${x.t=='in'?'in':'ot'}">${x.t=='in'?'+':'−'}${rp(x.a)}</b>${admin?`<br>${x.b?`<button class="x" style="color:var(--pr);margin-right:14px" onclick="lihat('${x.id}')">📎 Bukti</button>`:''}<button class="x" onclick="del('${x.id}')">Hapus</button>`:''}</div></div>`}
+function row(x){return `<div class="item"><div><b>${esc(x.t=='in'?nm(x):x.n)}</b><small>${tgl(x.d)} · ${esc(x.c)}${x.t=='in'?' · '+(RT[x.rt]||'-'):''}</small>${x.k?`<small>${esc(x.k)}</small>`:''}${x.o?`<small>✍️ Dicatat: ${esc(x.o)}</small>`:''}${x.u?`<small>✏️ Diubah ${tgl(ymd(new Date(x.u)))}${admin&&x.uo?' oleh '+esc(x.uo):''}</small>`:''}</div>
+ <div style="text-align:right"><b class="${x.t=='in'?'in':'ot'}">${x.t=='in'?'+':'−'}${rp(x.a)}</b>${admin?`<br>${x.b?`<button class="x" style="color:var(--pr);margin-right:14px" onclick="lihat('${x.id}')">📎 Bukti</button>`:''}<button class="x" style="color:var(--pr);margin-right:14px" onclick="editTx('${x.id}')">✏️ Ubah</button><button class="x" onclick="del('${x.id}')">🗑️ Hapus</button>`:''}</div></div>`}
+function lstBody(t){const o=Q[t],q=o.q.trim().toLowerCase();
+ const all=S.tx.filter(x=>x.t==t).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+ const l=q?all.filter(x=>(nm(x)+' '+x.k+' '+x.c+' '+x.o+' '+(RT[x.rt]||'')+' '+x.a+' '+tgl(x.d)).toLowerCase().includes(q)):all,sh=l.slice(0,o.n);
+ return (q?`<div class="k" style="margin-bottom:6px">${l.length} hasil untuk “${esc(o.q.trim())}”</div>`:'')+(sh.map(row).join('')||'<div class="k">'+(q?'Tidak ada yang cocok.':'Belum ada data.')+'</div>')
+  +(l.length>sh.length?`<button class="btn big ghost" style="color:var(--pr);margin:12px 0 0" onclick="more('${t}')">Tampilkan lebih banyak (${sh.length} dari ${l.length})</button>`:'')}
+function qset(t,v){Q[t].q=v;Q[t].n=50;document.getElementById('lst').innerHTML=lstBody(t)}
+function more(t){Q[t].n+=50;document.getElementById('lst').innerHTML=lstBody(t)}
+function editTx(id){const x=S.tx.find(z=>z.id==id);if(!x)return;view=x.t=='in'?'masuk':'keluar';ed=id;fo=true;render();scrollTo(0,0)}
 function list(t){
- const isIn=t=='in',l=S.tx.filter(x=>x.t==t).sort((a,b)=>a.d<b.d?1:-1);
- const form=!admin?'':!fo?`<button class="btn big ${isIn?'':'out'}" onclick="fo=true;render()">+ Catat ${isIn?'Pemasukan':'Pengeluaran'}</button>`:`<div class="card"><h2>${isIn?'Catat Pemasukan':'Catat Pengeluaran'}</h2>
- <label>Tanggal</label><input type="date" id="fd" value="${today()}">
- <label>Nominal (Rp)</label><input type="number" id="fa" inputmode="numeric" min="1" placeholder="1500000" oninput="document.getElementById('pv').textContent=this.value>0?rp(+this.value):''"><div class="prv" id="pv"></div>
- <label>${isIn?'Nama donatur':'Penerima / toko'}</label><input id="fn">
- ${isIn?`<label>RT asal</label><select id="fr">${RT.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select>`:''}
- <label>Kategori</label><select id="fc">${(isIn?CI:CO).map(c=>`<option>${c}</option>`).join('')}</select>
- <label>Keterangan (boleh kosong)</label><input id="fk">
+ const isIn=t=='in',E=ed?S.tx.find(z=>z.id==ed):null,cats=isIn?CI:CO,cat=E?E.c:'',cl=cat&&!cats.includes(cat)?[cat,...cats]:cats;
+ const form=!admin?'':!fo?`<button class="btn big ${isIn?'':'out'}" onclick="fo=true;ed=null;render()">+ Catat ${isIn?'Pemasukan':'Pengeluaran'}</button>`:`<div class="card"><h2>${E?'Ubah ':'Catat '}${isIn?'Pemasukan':'Pengeluaran'}</h2>
+ <label>Tanggal</label><input type="date" id="fd" value="${E?E.d:today()}">
+ <label>Nominal (Rp)</label><input type="number" id="fa" inputmode="numeric" min="1" value="${E?E.a:''}" placeholder="1500000" oninput="document.getElementById('pv').textContent=this.value>0?rp(+this.value):''"><div class="prv" id="pv">${E?rp(E.a):''}</div>
+ <label>${isIn?'Nama donatur':'Penerima / toko'}</label><input id="fn" value="${E?esc(E.n):''}">
+ ${isIn?`<label>RT asal</label><select id="fr">${RT.map((n,i)=>`<option value="${i}" ${E&&E.rt===i?'selected':''}>${n}</option>`).join('')}</select>`:''}
+ <label>Kategori</label><select id="fc">${cl.map(c=>`<option ${c==cat?'selected':''}>${esc(c)}</option>`).join('')}</select>
+ <label>Keterangan (boleh kosong)</label><input id="fk" value="${E?esc(E.k):''}">
  <label>${isIn?'Foto bukti (transfer / tanda terima)':'Foto nota / bukti pembelian'} (boleh kosong)</label><input type="file" id="ff" accept="image/*" onchange="prevF(this)"><div id="fp"></div>
- <div class="k" style="margin-top:4px">Foto dikecilkan otomatis dan hanya bisa dilihat bendahara.</div>
- ${isIn?`<label style="display:flex;gap:10px;align-items:center;color:var(--tx)"><input type="checkbox" id="fh" style="width:24px;height:24px"> Hamba Allah (nama disamarkan untuk warga)</label>`:''}
- <button class="btn big ${isIn?'':'out'}" style="margin-top:14px" onclick="add('${t}')">Simpan</button>
- <button class="btn big ghost" style="color:var(--pr);margin:0" onclick="fo=false;render()">Batal</button></div>`;
- return form+`<div class="card"><h2>Daftar ${isIn?'Pemasukan':'Pengeluaran'}</h2><div class="v ${isIn?'in':'ot'}" style="font-size:20px;margin-bottom:6px">${rp(sum(S.tx,t))}</div>${l.map(row).join('')||'<div class="k">Belum ada data.</div>'}</div>`}
+ <div class="k" style="margin-top:4px">${E&&E.b?'Sudah ada foto tersimpan. Pilih foto baru hanya jika ingin menggantinya. ':''}Foto dikecilkan otomatis dan hanya bisa dilihat bendahara.</div>
+ ${isIn?`<label style="display:flex;gap:10px;align-items:center;color:var(--tx)"><input type="checkbox" id="fh" style="width:24px;height:24px" ${E&&E.an?'checked':''}> Hamba Allah (nama disamarkan untuk warga)</label>`:''}
+ <button class="btn big ${isIn?'':'out'}" style="margin-top:14px" onclick="add('${t}')">${E?'Simpan Perubahan':'Simpan'}</button>
+ <button class="btn big ghost" style="color:var(--pr);margin:0" onclick="fo=false;ed=null;render()">Batal</button></div>`;
+ return form+`<div class="card"><h2>Daftar ${isIn?'Pemasukan':'Pengeluaran'}</h2><div class="v ${isIn?'in':'ot'}" style="font-size:20px;margin-bottom:6px">${rp(sum(S.tx,t))}</div>
+ <input type="search" placeholder="🔍 Cari nama, kategori, keterangan, RT…" value="${esc(Q[t].q)}" oninput="qset('${t}',this.value)" style="margin:6px 0 4px"><div id="lst">${lstBody(t)}</div></div>`}
 let saving=false;
 function prevF(i){const p=document.getElementById('fp');p.innerHTML=i.files[0]?'<img alt="Pratinjau" src="'+URL.createObjectURL(i.files[0])+'" style="width:100%;max-height:220px;object-fit:contain;border-radius:10px;margin-top:8px">':''}
 function kecil(file,max=1280,q=.72){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);
@@ -182,10 +204,14 @@ function kecil(file,max=1280,q=.72){return new Promise((ok,no)=>{const im=new Im
  im.onerror=()=>no(new Error('File ini bukan gambar yang bisa dibaca'));im.src=u})}
 async function add(t){
  if(saving)return;
+ const E=ed?S.tx.find(z=>z.id==ed):null;
  const a=+document.getElementById('fa').value,n=document.getElementById('fn').value.trim(),d=document.getElementById('fd').value,f=document.getElementById('ff').files[0];
  if(!(a>0)||!n||!d){await info('Data belum lengkap','Tanggal, nominal (angka positif), dan nama wajib diisi.');return}
- if(t=='out'&&a>sum(S.tx,'in')-sum(S.tx,'out')&&!(await ask('Peringatan','Pengeluaran melebihi saldo kas. Tetap simpan?')))return;
- const r={tipe:t,tanggal:d,nominal:a,rt:t=='in'?+document.getElementById('fr').value:null,kategori:document.getElementById('fc').value,nama:n,keterangan:document.getElementById('fk').value.trim(),anonim:t=='in'&&document.getElementById('fh').checked};
+ const saldo=sum(S.tx,'in')-sum(S.tx,'out')+(E?(E.t=='out'?E.a:-E.a):0);
+ if(t=='out'&&a>saldo&&!(await ask('Peringatan','Pengeluaran melebihi saldo kas. Tetap simpan?')))return;
+ const r={tanggal:d,nominal:a,rt:t=='in'?+document.getElementById('fr').value:null,kategori:document.getElementById('fc').value,nama:n,keterangan:document.getElementById('fk').value.trim(),anonim:t=='in'&&document.getElementById('fh').checked};
+ if(E&&!f&&d==E.d&&a==E.a&&n==E.n&&r.keterangan==E.k&&r.kategori==E.c&&r.anonim==E.an&&(t=='out'||r.rt===E.rt)){fo=false;ed=null;render();return}
+ if(!E)r.tipe=t;
  saving=true;let path='';
  try{
   if(f){let blob;try{blob=await kecil(f)}catch(e){await info('Foto bermasalah',esc(e.message));return}
@@ -193,16 +219,32 @@ async function add(t){
    const u=await sb.storage.from('bukti').upload(path,blob,{contentType:'image/jpeg'});
    if(u.error){await info('Foto gagal diunggah',esc(u.error.message)+'. Pastikan tambah-bukti.sql sudah dijalankan di Supabase.');return}
    r.bukti_path=path}
-  if(await db(()=>sb.from('transaksi').insert(r))){fo=false;await refresh()}
+  const okk=E?await db(()=>sb.from('transaksi').update(r).eq('id',E.id).select('id'),1):await db(()=>sb.from('transaksi').insert(r));
+  if(okk){if(E&&path&&E.b)await sb.storage.from('bukti').remove([E.b]);fo=false;ed=null;await refresh()}
   else if(path)await sb.storage.from('bukti').remove([path])
  }finally{saving=false}}
 async function lihat(id){const x=S.tx.find(z=>z.id==id);if(!x||!x.b)return;
  const{data,error}=await sb.storage.from('bukti').createSignedUrl(x.b,600);
  if(error){info('Gagal','Foto tidak bisa dibuka: '+esc(error.message));return}
  dlg({t:'Foto Bukti',c:false,y:'Tutup',b:`<img src="${data.signedUrl}" alt="Bukti" style="width:100%;border-radius:10px"><a class="btn" style="display:block;text-align:center;margin-top:10px;text-decoration:none" href="${data.signedUrl}" target="_blank" rel="noopener">Buka ukuran penuh</a>`})}
-async function del(id){const x=S.tx.find(z=>z.id==id);
- if(await ask('Hapus transaksi','Hapus transaksi ini'+(x&&x.b?' beserta foto buktinya':'')+'? Tidak bisa dibatalkan.')&&await db(()=>sb.from('transaksi').delete().eq('id',id))){
-  if(x&&x.b)await sb.storage.from('bukti').remove([x.b]);await refresh()}}
+async function del(id){const x=S.tx.find(z=>z.id==id);if(!x)return;
+ if(await ask('Pindahkan ke tempat sampah','Transaksi ini dipindahkan ke Tempat Sampah dan tidak dihitung dalam saldo. Anda bisa memulihkannya kapan saja.')
+  &&await db(()=>sb.from('transaksi').update({dihapus_pada:new Date().toISOString()}).eq('id',id).select('id'),1))await refresh()}
+async function pulih(id){if(await db(()=>sb.from('transaksi').update({dihapus_pada:null}).eq('id',id).select('id'),1))await refresh()}
+async function hapusPermanen(id){const x=S.trash.find(z=>z.id==id);if(!x)return;
+ if(!(await ask('Hapus permanen','Transaksi ini akan dihapus selamanya'+(x.b?' beserta foto buktinya':'')+' dan TIDAK bisa dipulihkan. Lanjutkan?')))return;
+ if(await db(()=>sb.from('transaksi').delete().eq('id',id).select('id'),1)){if(x.b)await sb.storage.from('bukti').remove([x.b]);await refresh()}}
+const bk=`<button class="btn big ghost" style="color:var(--pr)" onclick="go('set')">← Kembali ke Atur</button>`;
+function sampah(){return bk+`<div class="card"><h2>🗑️ Tempat Sampah (${S.trash.length})</h2><p class="k">Transaksi di sini tidak dihitung dalam saldo dan tidak tampil bagi warga.</p>${S.trash.map(x=>`<div class="item"><div><b>${esc(x.n)}</b><small>${x.t=='in'?'Pemasukan':'Pengeluaran'} · ${tgl(x.d)} · ${esc(x.c)}</small><small>🗑️ Dihapus ${tgl(ymd(new Date(x.dh)))}${x.dho?' oleh '+esc(x.dho):''}</small></div><div style="text-align:right"><b class="${x.t=='in'?'in':'ot'}">${rp(x.a)}</b><br><button class="x" style="color:var(--pr);margin-right:12px" onclick="pulih('${x.id}')">↩️ Pulihkan</button><button class="x" onclick="hapusPermanen('${x.id}')">Hapus permanen</button></div></div>`).join('')||'<div class="k">Tempat sampah kosong.</div>'}</div>`}
+const AK={tambah:'➕ Menambah',ubah:'✏️ Mengubah',hapus:'🗑️ Ke tempat sampah',pulihkan:'↩️ Memulihkan','hapus permanen':'❌ Hapus permanen'};
+const FL={tanggal:['Tanggal',tgl],nominal:['Nominal',rp],nama:['Nama'],kategori:['Kategori'],keterangan:['Keterangan'],rt:['RT',v=>RT[v]||'-'],anonim:['Hamba Allah',v=>v?'ya':'tidak'],bukti_path:['Foto',v=>v?'ada':'tidak ada']};
+function beda(a,b){return Object.keys(FL).filter(k=>JSON.stringify(a[k]??null)!==JSON.stringify(b[k]??null)).map(k=>{const f=FL[k],g=v=>v==null||v===''?'-':(f[1]?f[1](v):v);return f[0]+': '+esc(String(g(a[k])))+' → '+esc(String(g(b[k])))})}
+async function loadRiw(){try{const r=await sb.from('riwayat').select('*').order('waktu',{ascending:false}).limit(RL);if(r.error)throw r.error;rv=r.data}catch(e){rv={err:e.message||'gagal'}}if(view=='riwayat')render()}
+function riwayat(){if(rv===null)return bk+'<div class="card">Memuat riwayat…</div>';
+ if(rv.err)return bk+`<div class="card ot">Gagal memuat riwayat: ${esc(rv.err)}<br><small>Pastikan tambah-edit-log.sql sudah dijalankan.</small></div>`;
+ return bk+`<div class="card"><h2>📜 Riwayat Perubahan</h2><p class="k">Dicatat otomatis oleh database dan tidak bisa diubah dari aplikasi.</p>${rv.map(r=>{const d=r.sesudah||r.sebelum||{},df=r.aksi=='ubah'?beda(r.sebelum||{},r.sesudah||{}):[];
+  return `<div class="item"><div><b>${AK[r.aksi]||esc(r.aksi)}</b><small>${d.tipe=='in'?'Pemasukan':'Pengeluaran'} ${rp(d.nominal||0)} · ${esc(d.nama||'')}</small>${df.map(z=>`<small>• ${z}</small>`).join('')}<small>${new Date(r.waktu).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})} · ${esc(r.oleh||'')}</small></div></div>`}).join('')||'<div class="k">Belum ada riwayat.</div>'}
+ ${rv.length>=RL?`<button class="btn big ghost" style="color:var(--pr);margin:12px 0 0" onclick="RL+=50;loadRiw()">Muat lebih banyak</button>`:''}</div>`}
 function lap(){
  const l=filt();let s=0;const a=sum(l,'in'),b=sum(l,'out');const cats=[...new Set([...CI,...CO])];
  const rows=l.map(x=>{s+=x.t=='in'?x.a:-x.a;return {x,s}}).reverse();
@@ -213,13 +255,13 @@ function lap(){
  ${bt('📄','Simpan PDF','pdf()')}${bt('📊','Unduh Excel (CSV)','csv()',1)}${bt('💬','Bagikan ke WhatsApp','wa()',1)}
  <div class="card hero" style="margin-top:14px"><div class="k">Saldo periode ini</div><div class="v">${rp(a-b)}</div></div>
  <div class="g2"><div class="card"><div class="k">Masuk</div><div class="v in" style="font-size:18px">${rp(a)}</div></div><div class="card"><div class="k">Keluar</div><div class="v ot" style="font-size:18px">${rp(b)}</div></div></div>
- <div class="card"><h2>Buku Kas (${l.length} transaksi)</h2>${rows.map(r=>`<div class="item"><div><b>${esc(nm(r.x))}</b><small>${tgl(r.x.d)} · ${esc(r.x.c)}${r.x.t=='in'?' · '+RT[r.x.rt]:''}</small>${r.x.k?`<small>${esc(r.x.k)}</small>`:''}${r.x.o?`<small>✍️ Dicatat: ${esc(r.x.o)}</small>`:''}</div><div style="text-align:right"><b class="${r.x.t=='in'?'in':'ot'}">${r.x.t=='in'?'+':'−'}${rp(r.x.a)}</b><small>Saldo ${rp(r.s)}</small></div></div>`).join('')||'<div class="k">Tidak ada data.</div>'}</div>`}
+ <div class="card"><h2>Buku Kas (${l.length} transaksi)</h2>${rows.map(r=>`<div class="item"><div><b>${esc(nm(r.x))}</b><small>${tgl(r.x.d)} · ${esc(r.x.c)}${r.x.t=='in'?' · '+(RT[r.x.rt]||'-'):''}</small>${r.x.k?`<small>${esc(r.x.k)}</small>`:''}${r.x.o?`<small>✍️ Dicatat: ${esc(r.x.o)}</small>`:''}${r.x.u?`<small>✏️ Diubah ${tgl(ymd(new Date(r.x.u)))}</small>`:''}</div><div style="text-align:right"><b class="${r.x.t=='in'?'in':'ot'}">${r.x.t=='in'?'+':'−'}${rp(r.x.a)}</b><small>Saldo ${rp(r.s)}</small></div></div>`).join('')||'<div class="k">Tidak ada data.</div>'}</div>`}
 async function saveFile(name,data,ft,fn,fx){
  let d=null;if(typeof claude!=='undefined')try{d=await claude.use('downloads')}catch(e){}
  if(!d){try{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return}catch(e){return fx?copyBox(ft,fn,fx):0}}
  try{await d.save({filename:name,data})}catch(e){if(!e||e.code!=='declined')info('Gagal menyimpan','Penyimpanan file tidak berhasil'+(e&&e.code?' ('+e.code+')':'')+'.')}}
 function csv(){const l=filt();let s=0;const r=[['Tanggal','Jenis','Uraian','Kategori','RT','Keterangan','Masuk','Keluar','Saldo','Dicatat oleh']];
- l.forEach(x=>{s+=x.t=='in'?x.a:-x.a;r.push([x.d,x.t=='in'?'Masuk':'Keluar',nm(x),x.c,x.t=='in'?RT[x.rt]:'',x.k||'',x.t=='in'?x.a:'',x.t=='out'?x.a:'',s,x.o||''])});
+ l.forEach(x=>{s+=x.t=='in'?x.a:-x.a;r.push([x.d,x.t=='in'?'Masuk':'Keluar',nm(x),x.c,x.t=='in'?(RT[x.rt]||'-'):'',x.k||'',x.t=='in'?x.a:'',x.t=='out'?x.a:'',s,x.o||''])});
  saveFile('Buku-Kas-Masjid-'+today()+'.csv','\ufeff'+r.map(a=>a.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),'Data untuk Excel / Google Sheets','Tekan Salin, lalu tempel (paste) di Excel atau Google Sheets.',r.map(a=>a.join('\t')).join('\n'))}
 async function pdf(){
  const J=window.jspdf;if(!J||!J.jsPDF){info('PDF belum siap','Pustaka PDF gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.');return}
@@ -242,14 +284,45 @@ async function pdf(){
 function dl(n,c,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:t}));a.download=n;a.click()}
 function wa(){const a=sum(S.tx,'in'),b=sum(S.tx,'out');
  const t=`*LAPORAN KAS MASJID NURUL IMAN SENGGIGI*\n${tgl(today())}\n\nTotal masuk: ${rp(a)}\nTotal keluar: ${rp(b)}\n*Saldo: ${rp(a-b)}*\n\nPemasukan per RT:\n`+
- RT.map((n,i)=>n+': '+rp(S.tx.filter(x=>x.t=='in'&&x.rt==i).reduce((s,x)=>s+x.a,0))).join('\n')+'\n\nJazakumullahu khairan.';
+ RT.map((n,i)=>n+': '+rp(S.tx.filter(x=>x.t=='in'&&x.rt===i).reduce((s,x)=>s+x.a,0))).join('\n')+'\n\nJazakumullahu khairan.';
  copyBox('Bagikan ke WhatsApp','Salin teks ini, atau tekan tombol hijau untuk membuka WhatsApp.',t,'https://wa.me/?text='+encodeURIComponent(t))}
 function set(){return `<div class="card"><h2>Pengaturan</h2><label>Nama tampilan Anda (tercatat di transaksi baru)</label><input value="${esc(me)}" placeholder="Contoh: Bpk. Hasan (Bendahara)" onchange="setNama(this.value)"><p class="k">Akun: ${esc(mail)}</p><label>Target dana pembangunan (Rp)</label><input type="number" value="${S.target}" onchange="setTarget(this.value)">
  <label>Ganti kata sandi bendahara</label><input type="password" placeholder="Kata sandi baru (min. 8 karakter)" onchange="setPass(this.value)"></div>
- <div class="card"><h2>Cadangan Data</h2><button class="btn big" onclick="backup()">Simpan Backup (file)</button><p class="k">Disarankan simpan backup setiap bulan.</p></div>`}
+ <div class="card"><h2>Keamanan Data</h2><button class="btn big ghost" style="color:var(--pr)" onclick="go('sampah')">🗑️ Tempat Sampah (${S.trash.length})</button><button class="btn big ghost" style="color:var(--pr);margin:0" onclick="go('riwayat')">📜 Riwayat Perubahan</button></div>
+ <div class="card"><h2>Cadangan Data</h2><p class="k">${lastBk()}</p>
+ <button class="btn big" onclick="backup()">💾 Simpan Backup (file)</button>
+ <button class="btn big ghost" style="color:var(--pr);margin:0" onclick="document.getElementById('rf').click()">♻️ Pulihkan dari File Backup</button>
+ <input type="file" id="rf" accept=".json,application/json" style="display:none" onchange="restoreFile(this)">
+ <p class="k" style="margin-top:10px">Pulihkan hanya menambahkan transaksi yang belum ada. Data yang sudah ada tidak diubah atau dihapus. Foto bukti tidak ikut dalam backup.</p></div>`}
 async function setTarget(v){v=+v;if(!(v>0))return;if(await db(()=>sb.from('pengaturan').upsert({id:1,target:v})))await refresh()}
 async function setPass(v){if(v.length<8){info('Terlalu pendek','Kata sandi minimal 8 karakter.');return}if(await db(()=>sb.auth.updateUser({password:v})))info('Berhasil','Kata sandi sudah diganti.')}
-function backup(){const j=JSON.stringify(S.tx,null,1);saveFile('Backup-Kas-Masjid-'+today()+'.json',j,'Backup Data','Tekan Salin, lalu simpan teks ini.',j)}
+function bkAt(){try{return localStorage.getItem('kas_bk')||''}catch(e){return ''}}
+function bkDue(){const t=bkAt();return !t||(Date.now()-new Date(t))/864e5>=30}
+function lastBk(){const t=bkAt();if(!t)return '⚠️ Belum pernah backup dari perangkat ini. Disarankan backup tiap bulan.';
+ const h=Math.floor((Date.now()-new Date(t))/864e5);return 'Backup terakhir dari perangkat ini: '+tgl(ymd(new Date(t)))+' ('+(h<=0?'hari ini':h+' hari lalu')+')'+(h>=30?' ⚠️ sudah waktunya backup bulanan.':'.')}
+function backup(){const j=JSON.stringify({aplikasi:'kas-masjid-nurul-iman',versi:2,dibuat:new Date().toISOString(),target:S.target,transaksi:S.tx},null,1);
+ saveFile('Backup-Kas-Masjid-'+today()+'.json',j,'Backup Data','Tekan Salin, lalu simpan teks ini.',j);
+ try{localStorage.setItem('kas_bk',new Date().toISOString())}catch(e){}render()}
+const UU=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function restoreFile(inp){const f=inp.files[0];inp.value='';if(!f||saving)return;
+ let d;try{d=JSON.parse(await f.text())}catch(e){return info('File tidak valid','File ini bukan backup yang benar (bukan format JSON).')}
+ const arr=Array.isArray(d)?d:(d&&Array.isArray(d.transaksi)?d.transaksi:null);
+ if(!arr)return info('File tidak valid','Isi file tidak dikenali sebagai backup Kas Masjid.');
+ const have=new Set([...S.tx,...S.trash].map(x=>x.id));let bad=0,dup=0;const rows=[];
+ arr.forEach(x=>{
+  if(!(x&&(x.t=='in'||x.t=='out')&&/^\d{4}-\d{2}-\d{2}$/.test(x.d||'')&&Number(x.a)>0&&String(x.c||'').trim()&&String(x.n||'').trim())){bad++;return}
+  if(x.id&&have.has(x.id)){dup++;return}
+  const rt=x.t=='in'?(x.rt===''||x.rt==null?NaN:+x.rt):null;
+  if(rt!==null&&!(Number.isInteger(rt)&&rt>=0&&rt<=6)){bad++;return}
+  const r={tipe:x.t,tanggal:x.d,nominal:Math.round(Number(x.a)),rt,kategori:String(x.c),nama:String(x.n),keterangan:x.k?String(x.k):null,anonim:x.t=='in'&&!!x.an,
+   dicatat_oleh:(x.o?x.o+' · ':'')+'dipulihkan oleh '+(me||'Bendahara')};
+  if(UU.test(x.id||''))r.id=x.id;rows.push(r)});
+ if(!rows.length)return info('Tidak ada yang dipulihkan','Semua transaksi di file ini sudah ada ('+dup+') atau tidak valid ('+bad+').');
+ if(!await dlg({t:'Pulihkan Backup?',y:'Pulihkan',b:`<p>Ditemukan <b>${rows.length}</b> transaksi baru yang akan ditambahkan.</p><p class="k">Sudah ada (dilewati): ${dup}<br>Tidak valid (dilewati): ${bad}<br>Data yang sudah ada tidak diubah atau dihapus.</p>`}))return;
+ saving=true;let n=0;
+ try{for(let i=0;i<rows.length;i+=200){const part=rows.slice(i,i+200);if(!(await db(()=>sb.from('transaksi').insert(part))))break;n+=part.length}}finally{saving=false}
+ await refresh();
+ if(n)info('Selesai',n+' transaksi berhasil dipulihkan.'+(n<rows.length?' Sebagian gagal. Ulangi proses pulihkan untuk melanjutkan; data yang sudah masuk akan dilewati.':''))}
 render();init();
 </script>
 </body>
