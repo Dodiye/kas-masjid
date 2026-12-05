@@ -79,7 +79,7 @@ window.addEventListener('error',function(e){var a=document.getElementById('app')
 const SUPABASE_URL='https://ylfgeflhyvonvxwseama.supabase.co',SUPABASE_KEY='sb_publishable_FPntsGpmjYZeD_u5d2hjWQ_V4_-zxi_';
 /* ================================================== */
 /* ====== DATA KOP SURAT (boleh diedit; kosongkan teks '' bila tidak dipakai) ====== */
-const KOP={nama:'Masjid Nurul Iman Dusun Senggigi',alamat:'Dusun Senggigi, Desa Senggigi Kec Batulayar Lobar. NTB.',kontak:'',
+const KOP={nama:'PANITIA PEMBANGUNAN MASJID NURUL IMAN SENGGIGI',alamat:'Sekretariat: Masjid Nurul Iman, Dusun Senggigi, Desa Senggigi, Kec. Batulayar Pos: 83355',kontak:'email: masjidnuruliman.sgg@gmail.com',
  ketua:'Juwaedi Achsan, S.Pd',sekretaris:'Dodiy Fahmeyzan, S.Kom',bendahara:'Juandi Rizki, S.Sos',kota:'Senggigi'};
 /* =============================================================================== */
 const RT=['RT 01','RT 02','RT 03','RT 04','RT 05','RT 06','Luar Dusun/Umum'];
@@ -331,29 +331,35 @@ async function saveFile(name,data,ft,fn,fx){
  if(!d){try{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return}catch(e){return fx?copyBox(ft,fn,fx):0}}
  try{await d.save({filename:name,data})}catch(e){if(!e||e.code!=='declined')info('Gagal menyimpan','Penyimpanan file tidak berhasil'+(e&&e.code?' ('+e.code+')':'')+'.')}}
 function csv(){const l=filt();let s=0;const r=[['Tanggal','Jenis','Uraian','Kategori','RT','Keterangan','Masuk','Keluar','Saldo','Dicatat oleh']];
+ r.unshift(...kopRows());
  l.forEach(x=>{s+=x.t=='in'?x.a:-x.a;r.push([x.d,x.t=='in'?'Masuk':'Keluar',nm(x),x.c,x.t=='in'?(RT[x.rt]||'-'):'',x.k||'',x.t=='in'?x.a:'',x.t=='out'?x.a:'',s,x.o||''])});
  saveFile('Buku-Kas-Masjid-'+today()+'.csv','\ufeff'+r.map(a=>a.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),'Data untuk Excel / Google Sheets','Tekan Salin, lalu tempel (paste) di Excel atau Google Sheets.',r.map(a=>a.join('\t')).join('\n'))}
+function perTxt(){return ((F.from||F.to)?'Periode: '+(F.from?tgl(F.from):'awal')+' s/d '+(F.to?tgl(F.to):'sekarang'):'Periode: seluruh transaksi')+(F.rt!==''?'  |  '+RT[F.rt]:'')+(F.cat?'  |  '+F.cat:'')}
+function kopRows(){return [[KOP.nama],[[KOP.alamat,KOP.kontak].filter(Boolean).join(' | ')],['LAPORAN BUKU KAS'],[perTxt()],[]]}
 async function pdf(){
  const J=window.jspdf;if(!J||!J.jsPDF){info('PDF belum siap','Pustaka PDF gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.');return}
  const l=filt(),a=sum(l,'in'),b=sum(l,'out');const doc=new J.jsPDF({unit:'mm',format:'a4'});const W=doc.internal.pageSize.getWidth();
- doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('PANITIA PEMBANGUNAN MASJID NURUL IMAN SENGGIGI',W/2,16,{align:'center'});
- doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('Dusun Senggigi (RT 01 - RT 06)',W/2,22,{align:'center'});
- doc.setLineWidth(.5);doc.line(14,25,W-14,25);
- doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('LAPORAN BUKU KAS',W/2,33,{align:'center'});
- const per=(F.from||F.to)?'Periode: '+(F.from?tgl(F.from):'awal')+' s/d '+(F.to?tgl(F.to):'sekarang'):'Periode: seluruh transaksi';
- doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(per+(F.rt!==''?'  |  '+RT[F.rt]:'')+(F.cat?'  |  '+F.cat:''),W/2,39,{align:'center'});
+ const kop=await muatKop();let Y=33;
+ if(kop){const kw=W-28,kh=kw*kop.height/kop.width;doc.addImage(kop,'PNG',14,8,kw,kh);Y=8+kh+9}
+ else{doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(KOP.nama,W/2,16,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text([KOP.alamat,KOP.kontak].filter(Boolean).join('  |  '),W/2,22,{align:'center'});
+  doc.setLineWidth(.5);doc.line(14,25,W-14,25)}
+ doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('LAPORAN BUKU KAS',W/2,Y,{align:'center'});
+ doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(perTxt(),W/2,Y+6,{align:'center'});
  let s=0;const B={fontStyle:'bold'};
  const body=l.map(x=>{s+=x.t=='in'?x.a:-x.a;return [tgl(x.d),nm(x)+'\n'+x.c+(x.k?' - '+x.k:'')+(x.o?'\nDicatat: '+x.o:''),x.t=='in'?num(x.a):'',x.t=='out'?num(x.a):'',num(s)]});
  body.push([{content:'TOTAL',colSpan:2,styles:B},{content:num(a),styles:B},{content:num(b),styles:B},{content:num(a-b),styles:B}]);
- doc.autoTable({startY:44,head:[['Tanggal','Uraian','Masuk (Rp)','Keluar (Rp)','Saldo (Rp)']],body,styles:{fontSize:8.5,cellPadding:2},headStyles:{fillColor:[21,115,71]},columnStyles:{2:{halign:'right'},3:{halign:'right'},4:{halign:'right'}}});
+ doc.autoTable({startY:Y+11,head:[['Tanggal','Uraian','Masuk (Rp)','Keluar (Rp)','Saldo (Rp)']],body,styles:{fontSize:8.5,cellPadding:2},headStyles:{fillColor:[21,115,71]},columnStyles:{2:{halign:'right'},3:{halign:'right'},4:{halign:'right'}}});
  let y=doc.lastAutoTable.finalY+14;if(y>245){doc.addPage();y=30}
- doc.setFontSize(10);doc.text('Senggigi, '+tgl(today()),W-14,y,{align:'right'});y+=8;
- ['Ketua','Sekretaris','Bendahara'].forEach((n,i)=>{const x=W/6+i*W/3;doc.text(n,x,y,{align:'center'});doc.text('(______________)',x,y+26,{align:'center'})});
+ doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(KOP.kota+', '+tgl(today()),W-14,y,{align:'right'});y+=8;
+ doc.setLineWidth(.3);
+ [['Ketua',KOP.ketua],['Sekretaris',KOP.sekretaris],['Bendahara',KOP.bendahara]].forEach((k,i)=>{const x=W/6+i*W/3;doc.setFont('helvetica','normal');doc.text(k[0],x,y,{align:'center'});
+  if(k[1]){doc.setFont('helvetica','bold');doc.text(k[1],x,y+26,{align:'center'});const w=doc.getTextWidth(k[1]);doc.line(x-w/2,y+27.2,x+w/2,y+27.2)}else doc.text('(______________)',x,y+26,{align:'center'})});
  const pc=doc.internal.getNumberOfPages();for(let i=1;i<=pc;i++){doc.setPage(i);doc.setFontSize(8);doc.text('Halaman '+i+' dari '+pc,W/2,290,{align:'center'})}
  saveFile('Laporan-Kas-Masjid-'+today()+'.pdf',doc.output('blob'))}
 function dl(n,c,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:t}));a.download=n;a.click()}
 function wa(){const a=sum(S.tx,'in'),b=sum(S.tx,'out');
- const t=`*LAPORAN KAS MASJID NURUL IMAN SENGGIGI*\n${tgl(today())}\n\nTotal masuk: ${rp(a)}\nTotal keluar: ${rp(b)}\n*Saldo: ${rp(a-b)}*\n\nPemasukan per RT:\n`+
+ const t=`*${KOP.nama}*\nLaporan Kas Pembangunan Masjid\n${tgl(today())}\n\nTotal masuk: ${rp(a)}\nTotal keluar: ${rp(b)}\n*Saldo: ${rp(a-b)}*\n\nPemasukan per RT:\n`+
  RT.map((n,i)=>n+': '+rp(S.tx.filter(x=>x.t=='in'&&x.rt===i).reduce((s,x)=>s+x.a,0))).join('\n')+'\n\nJazakumullahu khairan.';
  copyBox('Bagikan ke WhatsApp','Salin teks ini, atau tekan tombol hijau untuk membuka WhatsApp.',t,'https://wa.me/?text='+encodeURIComponent(t))}
 function set(){return `<div class="card"><h2>Pengaturan</h2><label>Nama tampilan Anda (tercatat di transaksi baru)</label><input value="${esc(me)}" placeholder="Contoh: Bpk. Hasan (Bendahara)" onchange="setNama(this.value)"><p class="k">Akun: ${esc(mail)}</p><label>Target dana pembangunan (Rp)</label><input type="number" value="${S.target}" onchange="setTarget(this.value)">
