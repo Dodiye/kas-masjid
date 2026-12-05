@@ -163,6 +163,7 @@ function dash(){
  <div class="g2"><div class="card"><div class="k">Uang Masuk</div><div class="v in" style="font-size:18px">${rp(a)}</div></div>
  <div class="card"><div class="k">Uang Keluar</div><div class="v ot" style="font-size:18px">${rp(b)}</div></div></div>
  ${admin?`<button class="btn big" onclick="newTx('in')">+ Catat Pemasukan</button><button class="btn big out" onclick="newTx('out')">+ Catat Pengeluaran</button>`:''}
+ <div class="card"><h2>Unduh Info untuk Papan Pengumuman</h2><p class="k" style="margin:0 0 10px">Poster ringkasan dari halaman ini (saldo, target, pemasukan per RT, per bulan). Tanpa nama donatur.</p><div class="row"><button class="btn" onclick="unduhInfo('png')">🖼️ Gambar (PNG)</button><button class="btn" onclick="unduhInfo('pdf')">📄 PDF (A4, siap cetak)</button></div></div>
  <div class="card"><h2>Target Pembangunan</h2><div class="bar"><i style="width:${pct}%"></i></div>
  <div class="k" style="margin-top:6px">${rp(a)} dari ${rp(S.target)} (${pct.toFixed(1)}%)</div></div>
  <div class="card"><h2>Pemasukan per RT</h2>${RT.map((n,i)=>`<div class="rt2"><div class="t"><b>${n}</b><span>${rp(tot[i])}</span></div><div class="bar"><i style="width:${tot[i]/mx*100}%"></i></div></div>`).join('')}</div>
@@ -252,10 +253,52 @@ function lap(){
  return `<div class="card"><h2>Filter Laporan</h2><div class="row"><div><label>Dari</label><input type="date" value="${F.from}" onchange="F.from=this.value;render()"></div><div><label>Sampai</label><input type="date" value="${F.to}" onchange="F.to=this.value;render()"></div></div>
  <div class="row"><div><label>RT (pemasukan)</label><select onchange="F.rt=this.value;render()"><option value="">Semua</option>${RT.map((n,i)=>`<option value="${i}" ${F.rt!==''&&F.rt==i?'selected':''}>${n}</option>`).join('')}</select></div>
  <div><label>Kategori</label><select onchange="F.cat=this.value;render()"><option value="">Semua</option>${cats.map(c=>`<option ${F.cat==c?'selected':''}>${c}</option>`).join('')}</select></div></div></div>
- ${bt('📄','Simpan PDF','pdf()')}${bt('📊','Unduh Excel (CSV)','csv()',1)}${bt('💬','Bagikan ke WhatsApp','wa()',1)}
+ ${admin?bt('📄','Simpan PDF','pdf()')+bt('📊','Unduh Excel (CSV)','csv()',1)+bt('💬','Bagikan ke WhatsApp','wa()',1):`<div class="card k">Ingin info ringkas untuk dicetak atau dibagikan? Buka menu <b>Ringkasan</b>, lalu tekan <b>Unduh Info untuk Papan Pengumuman</b>.</div>`}
  <div class="card hero" style="margin-top:14px"><div class="k">Saldo periode ini</div><div class="v">${rp(a-b)}</div></div>
  <div class="g2"><div class="card"><div class="k">Masuk</div><div class="v in" style="font-size:18px">${rp(a)}</div></div><div class="card"><div class="k">Keluar</div><div class="v ot" style="font-size:18px">${rp(b)}</div></div></div>
  <div class="card"><h2>Buku Kas (${l.length} transaksi)</h2>${rows.map(r=>`<div class="item"><div><b>${esc(nm(r.x))}</b><small>${tgl(r.x.d)} · ${esc(r.x.c)}${r.x.t=='in'?' · '+(RT[r.x.rt]||'-'):''}</small>${r.x.k?`<small>${esc(r.x.k)}</small>`:''}${r.x.o?`<small>✍️ Dicatat: ${esc(r.x.o)}</small>`:''}${r.x.u?`<small>✏️ Diubah ${tgl(ymd(new Date(r.x.u)))}</small>`:''}</div><div style="text-align:right"><b class="${r.x.t=='in'?'in':'ot'}">${r.x.t=='in'?'+':'−'}${rp(r.x.a)}</b><small>Saldo ${rp(r.s)}</small></div></div>`).join('')||'<div class="k">Tidak ada data.</div>'}</div>`}
+function infoCanvas(){
+ const a=sum(S.tx,'in'),b=sum(S.tx,'out'),pct=S.target>0?Math.min(100,a/S.target*100):0;
+ const tot=RT.map((n,i)=>S.tx.filter(x=>x.t=='in'&&x.rt===i).reduce((q,x)=>q+x.a,0)),mx=Math.max(...tot,1);
+ const mon={};S.tx.forEach(x=>{const m=x.d.slice(0,7);mon[m]=mon[m]||{i:0,o:0};mon[m][x.t=='in'?'i':'o']+=x.a});
+ const allM=Object.keys(mon).sort(),ms=allM.slice(-6),mm=Math.max(...ms.flatMap(m=>[mon[m].i,mon[m].o]),1);
+ const W=1240,H=1754,M=70,IW=W-2*M,FT=H-96,GR='#157347',RD='#c62828',TK='#e3ebe6',TX='#14261c',MU='#5d6f65';
+ const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ const F='-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+ const rr=(x,y,w,h,r,col)=>{g.fillStyle=col;g.beginPath();if(g.roundRect)g.roundRect(x,y,Math.max(w,0),h,r);else g.rect(x,y,Math.max(w,0),h);g.fill()};
+ const t=(s,x,y,sz,wt,col,al)=>{g.font=wt+' '+sz+'px '+F;g.fillStyle=col;g.textAlign=al||'left';g.textBaseline='alphabetic';g.fillText(s,x,y)};
+ const bar=(x,y,w,h,r,col)=>{rr(x,y,w,h,h/2,TK);if(r>0)rr(x,y,Math.max(w*Math.min(r,1),h),h,h/2,col)};
+ g.fillStyle='#fff';g.fillRect(0,0,W,H);
+ g.fillStyle=GR;g.fillRect(0,0,W,190);
+ t('INFORMASI KAS PEMBANGUNAN',W/2,78,48,'700','#fff','center');t('MASJID NURUL IMAN SENGGIGI',W/2,138,48,'700','#fff','center');
+ t('Dusun Senggigi (RT 01 - RT 06)  |  Data per '+tgl(today()),W/2,175,25,'400','#e2f2e8','center');
+ let y=214;
+ rr(M,y,IW,140,24,'#e8f3ec');t('SALDO KAS SAAT INI',M+36,y+44,26,'600',MU);t(rp(a-b),M+36,y+114,72,'800',GR);
+ y+=160;const cw=(IW-24)/2;
+ rr(M,y,cw,100,20,'#f3f7f4');t('Total Uang Masuk',M+30,y+38,24,'600',MU);t(rp(a),M+30,y+82,38,'800',GR);
+ rr(M+cw+24,y,cw,100,20,'#f3f7f4');t('Total Uang Keluar',M+cw+54,y+38,24,'600',MU);t(rp(b),M+cw+54,y+82,38,'800',RD);
+ y+=128;t('Target Pembangunan',M,y+32,32,'700',TX);y+=50;bar(M,y,IW,30,pct/100,GR);
+ t(rp(a)+' dari '+rp(S.target)+' ('+pct.toFixed(1)+'%)',M,y+68,25,'400',MU);
+ y+=96;t('Pemasukan per RT',M,y+32,32,'700',TX);y+=54;
+ RT.forEach((n,i)=>{t(n,M,y+26,27,'600',TX);t(rp(tot[i]),W-M,y+26,27,'600',TX,'right');bar(M,y+36,IW,14,tot[i]/mx,GR);y+=62});
+ y+=14;t('Per Bulan'+(allM.length>ms.length?' (6 bulan terakhir)':''),M,y+32,32,'700',TX);y+=52;
+ if(!ms.length)t('Belum ada transaksi.',M,y+28,25,'400',MU);
+ const rh=Math.min(92,Math.floor((FT-22-y)/Math.max(ms.length,1)));
+ ms.forEach(m=>{const[yy,mo]=m.split('-');t(BL[mo-1]+' '+yy,M,y+24,26,'600',TX);
+  g.font='600 23px '+F;const kt='Keluar '+rp(mon[m].o),mt='Masuk '+rp(mon[m].i);const kw=g.measureText(kt).width;
+  t(kt,W-M,y+24,23,'600',RD,'right');t(mt,W-M-kw-26,y+24,23,'600',GR,'right');
+  bar(M,y+34,IW,12,mon[m].i/mm,GR);bar(M,y+52,IW,12,mon[m].o/mm,RD);y+=rh});
+ g.fillStyle=GR;g.fillRect(0,FT,W,96);
+ t('Jazakumullahu khairan atas infaq dan sedekah Bapak/Ibu warga.',W/2,FT+42,26,'600','#fff','center');
+ t('Rincian lengkap: '+location.href.split(/[?#]/)[0],W/2,FT+76,22,'400','#e2f2e8','center');
+ return c}
+async function unduhInfo(fmt){
+ let c;try{c=infoCanvas()}catch(e){return info('Gagal membuat poster',esc(e.message||''))}
+ const d=today();
+ if(fmt=='png'){const bl=await new Promise(r=>c.toBlob(r,'image/png'));if(!bl)return info('Gagal','Gambar tidak berhasil dibuat.');return saveFile('Info-Kas-Masjid-'+d+'.png',bl)}
+ const J=window.jspdf;if(!J||!J.jsPDF)return info('PDF belum siap','Pustaka PDF gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman. Anda juga bisa memakai tombol Gambar (PNG).');
+ const doc=new J.jsPDF({unit:'mm',format:'a4'});doc.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,210,297);
+ saveFile('Info-Kas-Masjid-'+d+'.pdf',doc.output('blob'))}
 async function saveFile(name,data,ft,fn,fx){
  let d=null;if(typeof claude!=='undefined')try{d=await claude.use('downloads')}catch(e){}
  if(!d){try{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return}catch(e){return fx?copyBox(ft,fn,fx):0}}
