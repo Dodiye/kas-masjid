@@ -261,8 +261,10 @@ function lap(){
  <div class="card hero" style="margin-top:14px"><div class="k">Saldo periode ini</div><div class="v">${rp(a-b)}</div></div>
  <div class="g2"><div class="card"><div class="k">Masuk</div><div class="v in" style="font-size:18px">${rp(a)}</div></div><div class="card"><div class="k">Keluar</div><div class="v ot" style="font-size:18px">${rp(b)}</div></div></div>
  <div class="card"><h2>Buku Kas (${l.length} transaksi)</h2>${rows.map(r=>`<div class="item"><div><b>${esc(nm(r.x))}</b><small>${tgl(r.x.d)} · ${esc(r.x.c)}${r.x.t=='in'?' · '+(RT[r.x.rt]||'-'):''}</small>${r.x.k?`<small>${esc(r.x.k)}</small>`:''}${r.x.o?`<small>✍️ Dicatat: ${esc(r.x.o)}</small>`:''}${r.x.u?`<small>✏️ Diubah ${tgl(ymd(new Date(r.x.u)))}</small>`:''}</div><div style="text-align:right"><b class="${r.x.t=='in'?'in':'ot'}">${r.x.t=='in'?'+':'−'}${rp(r.x.a)}</b><small>Saldo ${rp(r.s)}</small></div></div>`).join('')||'<div class="k">Tidak ada data.</div>'}</div>`}
-function muatLogo(){return new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src='logo.png'})}
-function infoCanvas(logo){
+function muatGbr(f){return new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=f})}
+function muatLogo(){return muatGbr('logo.png')}
+function muatKop(){return muatGbr('kop.png')}
+function infoCanvas(logo,kop){
  const a=sum(S.tx,'in'),b=sum(S.tx,'out'),pct=S.target>0?Math.min(100,a/S.target*100):0;
  const tot=RT.map((n,i)=>S.tx.filter(x=>x.t=='in'&&x.rt===i).reduce((q,x)=>q+x.a,0)),mx=Math.max(...tot,1);
  const mon={};S.tx.forEach(x=>{const m=x.d.slice(0,7);mon[m]=mon[m]||{i:0,o:0};mon[m][x.t=='in'?'i':'o']+=x.a});
@@ -275,15 +277,18 @@ function infoCanvas(logo){
  const bar=(x,y,w,h,r,col)=>{rr(x,y,w,h,h/2,TK);if(r>0)rr(x,y,Math.max(w*Math.min(r,1),h),h,h/2,col)};
  g.fillStyle='#fff';g.fillRect(0,0,W,H);
  /* ---- KOP SURAT ---- */
+ if(kop){g.drawImage(kop,M,30,IW,Math.round(IW*kop.height/kop.width))}
+ else{
  const LS=150,hasLogo=!!logo,tx0=hasLogo?M+LS+34:M;if(hasLogo)g.drawImage(logo,M,38,LS,LS);
  const MW=W-M-tx0,fit=(q,sz,wt)=>{while(sz>14){g.font=wt+' '+sz+'px '+F;if(g.measureText(q).width<=MW)break;sz--}return sz};
  const sub=[KOP.alamat,KOP.kontak].filter(Boolean).join('  |  '),ty=sub?104:126;
  t(KOP.nama,tx0,ty,fit(KOP.nama,48,'700'),'700',DG,'left');
  if(sub)t(sub,tx0,ty+52,fit(sub,30,'400'),'400','#111','left');
  g.fillStyle=DG;g.fillRect(M,220,IW,7);g.fillRect(M,232,IW,2);
+ }
  /* ---- JUDUL ---- */
  t('PENGUMUMAN',W/2,284,38,'700',TX,'center',FS);const tw=(g.font='700 38px '+FS,g.measureText('PENGUMUMAN').width);g.fillStyle=TX;g.fillRect(W/2-tw/2,292,tw,3);
- t('Informasi Kas Panitia Pembangunan Masjid Nurul Iman Senggigi',W/2,334,28,'600',TX,'center',FS);
+ t(kop?'Informasi Kas Pembangunan Masjid':'Informasi Kas Panitia Pembangunan Masjid Nurul Iman Senggigi',W/2,334,28,'600',TX,'center',FS);
  t('Data per '+tgl(today())+'  |  RT 01 - RT 06 Dusun Senggigi',W/2,370,23,'400',MU,'center');
  /* ---- ISI ---- */
  let y=396;
@@ -315,7 +320,7 @@ function infoCanvas(logo){
  t('Jazakumullahu khairan atas infaq dan sedekah Bapak/Ibu warga.  |  Rincian: '+location.href.split(/[?#]/)[0],W/2,H-22,20,'500','#fff','center');
  return c}
 async function unduhInfo(fmt){
- let c;try{c=infoCanvas(await muatLogo())}catch(e){return info('Gagal membuat poster',esc(e.message||''))}
+ let c;try{c=infoCanvas(await muatLogo(),await muatKop())}catch(e){return info('Gagal membuat poster',esc(e.message||''))}
  const d=today();
  if(fmt=='png'){const bl=await new Promise(r=>c.toBlob(r,'image/png'));if(!bl)return info('Gagal','Gambar tidak berhasil dibuat.');return saveFile('Info-Kas-Masjid-'+d+'.png',bl)}
  const J=window.jspdf;if(!J||!J.jsPDF)return info('PDF belum siap','Pustaka PDF gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman. Anda juga bisa memakai tombol Gambar (PNG).');
