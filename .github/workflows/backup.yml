@@ -1,0 +1,70 @@
+# Backup otomatis data kas ke repositori PRIVAT (jangan pernah ke repositori publik ini).
+# Jalan tiap Minggu malam (WITA) dan bisa dijalankan manual lewat tombol "Run workflow".
+# Secret yang dibutuhkan: SUPABASE_URL, SUPABASE_KEY, BACKUP_EMAIL, BACKUP_PASSWORD, BACKUP_REPO_TOKEN
+# Panduan lengkap: PANDUAN-BACKUP.md
+name: Backup Otomatis
+
+on:
+  schedule:
+    - cron: '43 15 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      BACKUP_REPO: Dodiye/kas-masjid-backup
+    steps:
+      - name: Ambil kode aplikasi
+        uses: actions/checkout@v4
+        with:
+          path: app
+
+      - name: Periksa token backup
+        env:
+          T: ${{ secrets.BACKUP_REPO_TOKEN }}
+        run: |
+          [ -n "$T" ] || { echo "Secret BACKUP_REPO_TOKEN belum diisi atau namanya salah"; exit 1; }
+
+      - name: Ambil repositori backup (privat)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.BACKUP_REPO }}
+          token: ${{ secrets.BACKUP_REPO_TOKEN }}
+          path: backup-out
+
+      - name: Pastikan repositori backup benar-benar privat
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+        run: |
+          priv=$(gh api "repos/$BACKUP_REPO" --jq .private)
+          [ "$priv" = "true" ] || { echo "BERHENTI: repositori $BACKUP_REPO tidak privat. Ubah jadi Private dulu, karena berkas backup memuat nama donatur anonim."; exit 1; }
+
+      - name: Ekspor data dari Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          BACKUP_EMAIL: ${{ secrets.BACKUP_EMAIL }}
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+          OUT_DIR: backup-out
+        run: node app/scripts/backup.mjs
+
+      - name: Simpan ke repositori backup
+        working-directory: backup-out
+        run: |
+          git config user.name "Backup Kas Masjid"
+          git config user.email "backup@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan sejak backup terakhir."
+          else
+            git commit -m "Backup otomatis $(TZ=Asia/Makassar date +%F' '%H:%M) WITA"
+            git push
+          fi
