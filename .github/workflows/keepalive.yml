@@ -1,0 +1,37 @@
+# Menjaga proyek Supabase gratis tidak "tidur" (dijeda) karena sepi aktivitas.
+# Berjalan otomatis Senin dan Kamis (selisih terlama 4 hari, aman di bawah batas 7 hari).
+# Butuh 2 Secret di GitHub: SUPABASE_URL dan SUPABASE_KEY (kunci publik/anon). Lihat PANDUAN-KEEPALIVE.md.
+name: Keepalive Supabase
+
+on:
+  schedule:
+    - cron: '17 3 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping database (query sungguhan ke tabel pengaturan)
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$URL" && test -n "$KEY" || { echo "Secret SUPABASE_URL / SUPABASE_KEY belum diisi"; exit 1; }
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            "${URL%/}/rest/v1/pengaturan?select=id&limit=1"
+          echo
+          echo "Ping berhasil: $(date -u +%FT%TZ)"
+
+      # GitHub mematikan jadwal otomatis jika repositori tanpa aktivitas 60 hari.
+      # Langkah ini mengaktifkan ulang workflow ini sendiri setiap kali berjalan agar hitungan 60 hari diulang.
+      - name: Perpanjang jadwal agar tidak dinonaktifkan GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable keepalive.yml --repo "$GITHUB_REPOSITORY" || echo "Gagal memperpanjang (tidak fatal)"
