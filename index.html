@@ -78,6 +78,10 @@ window.addEventListener('error',function(e){var a=document.getElementById('app')
 /* ====== ISI DUA BARIS INI (lihat PANDUAN.md) ====== */
 const SUPABASE_URL='https://ylfgeflhyvonvxwseama.supabase.co',SUPABASE_KEY='sb_publishable_FPntsGpmjYZeD_u5d2hjWQ_V4_-zxi_';
 /* ================================================== */
+/* ====== DATA KOP SURAT (boleh diedit; kosongkan teks '' bila tidak dipakai) ====== */
+const KOP={nama:'PANITIA PEMBANGUNAN MASJID NURUL IMAN',lokasi:'DUSUN SENGGIGI',alamat:'',kontak:'',
+ ketua:'',sekretaris:'',bendahara:'',kota:'Senggigi'};
+/* =============================================================================== */
 const RT=['RT 01','RT 02','RT 03','RT 04','RT 05','RT 06','Luar Dusun/Umum'];
 const CI=['Infaq/Sedekah Warga','Donatur Tetap','Donasi Perantau','Kotak Amal/Jumat','Hasil Usaha/Lelang','Bantuan/Hibah','Lainnya'];
 const CO=['Material','Upah Tukang/Pekerja','Konsumsi Pekerja','Peralatan','Transportasi','Perizinan/Administrasi','Listrik & Air','Lainnya'];
@@ -257,43 +261,62 @@ function lap(){
  <div class="card hero" style="margin-top:14px"><div class="k">Saldo periode ini</div><div class="v">${rp(a-b)}</div></div>
  <div class="g2"><div class="card"><div class="k">Masuk</div><div class="v in" style="font-size:18px">${rp(a)}</div></div><div class="card"><div class="k">Keluar</div><div class="v ot" style="font-size:18px">${rp(b)}</div></div></div>
  <div class="card"><h2>Buku Kas (${l.length} transaksi)</h2>${rows.map(r=>`<div class="item"><div><b>${esc(nm(r.x))}</b><small>${tgl(r.x.d)} · ${esc(r.x.c)}${r.x.t=='in'?' · '+(RT[r.x.rt]||'-'):''}</small>${r.x.k?`<small>${esc(r.x.k)}</small>`:''}${r.x.o?`<small>✍️ Dicatat: ${esc(r.x.o)}</small>`:''}${r.x.u?`<small>✏️ Diubah ${tgl(ymd(new Date(r.x.u)))}</small>`:''}</div><div style="text-align:right"><b class="${r.x.t=='in'?'in':'ot'}">${r.x.t=='in'?'+':'−'}${rp(r.x.a)}</b><small>Saldo ${rp(r.s)}</small></div></div>`).join('')||'<div class="k">Tidak ada data.</div>'}</div>`}
-function infoCanvas(){
+function muatLogo(){return new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src='logo.png'})}
+function infoCanvas(logo){
  const a=sum(S.tx,'in'),b=sum(S.tx,'out'),pct=S.target>0?Math.min(100,a/S.target*100):0;
  const tot=RT.map((n,i)=>S.tx.filter(x=>x.t=='in'&&x.rt===i).reduce((q,x)=>q+x.a,0)),mx=Math.max(...tot,1);
  const mon={};S.tx.forEach(x=>{const m=x.d.slice(0,7);mon[m]=mon[m]||{i:0,o:0};mon[m][x.t=='in'?'i':'o']+=x.a});
- const allM=Object.keys(mon).sort(),ms=allM.slice(-6),mm=Math.max(...ms.flatMap(m=>[mon[m].i,mon[m].o]),1);
- const W=1240,H=1754,M=70,IW=W-2*M,FT=H-96,GR='#157347',RD='#c62828',TK='#e3ebe6',TX='#14261c',MU='#5d6f65';
+ const allM=Object.keys(mon).sort();
+ const W=1240,H=1754,M=70,IW=W-2*M,GR='#157347',DG='#0f4d2e',RD='#c62828',TK='#e3ebe6',TX='#14261c',MU='#5d6f65';
  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
- const F='-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+ const F='-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif',FS='Georgia,"Times New Roman",serif';
  const rr=(x,y,w,h,r,col)=>{g.fillStyle=col;g.beginPath();if(g.roundRect)g.roundRect(x,y,Math.max(w,0),h,r);else g.rect(x,y,Math.max(w,0),h);g.fill()};
- const t=(s,x,y,sz,wt,col,al)=>{g.font=wt+' '+sz+'px '+F;g.fillStyle=col;g.textAlign=al||'left';g.textBaseline='alphabetic';g.fillText(s,x,y)};
+ const t=(s,x,y,sz,wt,col,al,ff)=>{g.font=wt+' '+sz+'px '+(ff||F);g.fillStyle=col;g.textAlign=al||'left';g.textBaseline='alphabetic';g.fillText(s,x,y)};
  const bar=(x,y,w,h,r,col)=>{rr(x,y,w,h,h/2,TK);if(r>0)rr(x,y,Math.max(w*Math.min(r,1),h),h,h/2,col)};
  g.fillStyle='#fff';g.fillRect(0,0,W,H);
- g.fillStyle=GR;g.fillRect(0,0,W,190);
- t('INFORMASI KAS PEMBANGUNAN',W/2,78,48,'700','#fff','center');t('MASJID NURUL IMAN SENGGIGI',W/2,138,48,'700','#fff','center');
- t('Dusun Senggigi (RT 01 - RT 06)  |  Data per '+tgl(today()),W/2,175,25,'400','#e2f2e8','center');
- let y=214;
- rr(M,y,IW,140,24,'#e8f3ec');t('SALDO KAS SAAT INI',M+36,y+44,26,'600',MU);t(rp(a-b),M+36,y+114,72,'800',GR);
- y+=160;const cw=(IW-24)/2;
- rr(M,y,cw,100,20,'#f3f7f4');t('Total Uang Masuk',M+30,y+38,24,'600',MU);t(rp(a),M+30,y+82,38,'800',GR);
- rr(M+cw+24,y,cw,100,20,'#f3f7f4');t('Total Uang Keluar',M+cw+54,y+38,24,'600',MU);t(rp(b),M+cw+54,y+82,38,'800',RD);
- y+=128;t('Target Pembangunan',M,y+32,32,'700',TX);y+=50;bar(M,y,IW,30,pct/100,GR);
- t(rp(a)+' dari '+rp(S.target)+' ('+pct.toFixed(1)+'%)',M,y+68,25,'400',MU);
- y+=96;t('Pemasukan per RT',M,y+32,32,'700',TX);y+=54;
- RT.forEach((n,i)=>{t(n,M,y+26,27,'600',TX);t(rp(tot[i]),W-M,y+26,27,'600',TX,'right');bar(M,y+36,IW,14,tot[i]/mx,GR);y+=62});
- y+=14;t('Per Bulan'+(allM.length>ms.length?' (6 bulan terakhir)':''),M,y+32,32,'700',TX);y+=52;
- if(!ms.length)t('Belum ada transaksi.',M,y+28,25,'400',MU);
- const rh=Math.min(92,Math.floor((FT-22-y)/Math.max(ms.length,1)));
- ms.forEach(m=>{const[yy,mo]=m.split('-');t(BL[mo-1]+' '+yy,M,y+24,26,'600',TX);
-  g.font='600 23px '+F;const kt='Keluar '+rp(mon[m].o),mt='Masuk '+rp(mon[m].i);const kw=g.measureText(kt).width;
-  t(kt,W-M,y+24,23,'600',RD,'right');t(mt,W-M-kw-26,y+24,23,'600',GR,'right');
-  bar(M,y+34,IW,12,mon[m].i/mm,GR);bar(M,y+52,IW,12,mon[m].o/mm,RD);y+=rh});
- g.fillStyle=GR;g.fillRect(0,FT,W,96);
- t('Jazakumullahu khairan atas infaq dan sedekah Bapak/Ibu warga.',W/2,FT+42,26,'600','#fff','center');
- t('Rincian lengkap: '+location.href.split(/[?#]/)[0],W/2,FT+76,22,'400','#e2f2e8','center');
+ /* ---- KOP SURAT ---- */
+ const LS=170,hasLogo=!!logo;if(hasLogo)g.drawImage(logo,M,34,LS,LS);
+ const cx=hasLogo?(M+LS+(W-M))/2:W/2;
+ const MW=W-M-(M+LS+30)-10,fit=(s,sz,wt)=>{while(sz>14){g.font=wt+' '+sz+'px '+FS;if(g.measureText(s).width<=MW)break;sz--}return sz};
+ const sub=[KOP.alamat,KOP.kontak].filter(Boolean),off=sub.length?0:16;
+ t(KOP.nama,cx,86+off,fit(KOP.nama,38,'700'),'700',DG,'center',FS);t(KOP.lokasi,cx,136+off,fit(KOP.lokasi,34,'700'),'700',DG,'center',FS);
+ if(sub.length){const ss=sub.join('  |  ');t(ss,cx,174,fit(ss,22,'400'),'400',MU,'center',FS)}
+ g.fillStyle=DG;g.fillRect(M,220,IW,7);g.fillRect(M,232,IW,2);
+ /* ---- JUDUL ---- */
+ t('PENGUMUMAN',W/2,284,38,'700',TX,'center',FS);const tw=(g.font='700 38px '+FS,g.measureText('PENGUMUMAN').width);g.fillStyle=TX;g.fillRect(W/2-tw/2,292,tw,3);
+ t('Informasi Kas Pembangunan Masjid Nurul Iman Senggigi',W/2,334,28,'600',TX,'center',FS);
+ t('Data per '+tgl(today())+'  |  RT 01 - RT 06 Dusun Senggigi',W/2,370,23,'400',MU,'center');
+ /* ---- ISI ---- */
+ let y=396;
+ rr(M,y,IW,118,22,'#e8f3ec');t('SALDO KAS SAAT INI',M+32,y+38,23,'600',MU);t(rp(a-b),M+32,y+98,62,'800',GR);
+ y+=134;const cw=(IW-24)/2;
+ rr(M,y,cw,90,18,'#f3f7f4');t('Total Uang Masuk',M+28,y+34,22,'600',MU);t(rp(a),M+28,y+72,34,'800',GR);
+ rr(M+cw+24,y,cw,90,18,'#f3f7f4');t('Total Uang Keluar',M+cw+52,y+34,22,'600',MU);t(rp(b),M+cw+52,y+72,34,'800',RD);
+ y+=116;t('Target Pembangunan',M,y+28,29,'700',TX);y+=42;bar(M,y,IW,26,pct/100,GR);
+ t(rp(a)+' dari '+rp(S.target)+' ('+pct.toFixed(1)+'%)',M,y+58,23,'400',MU);
+ y+=84;t('Pemasukan per RT',M,y+28,29,'700',TX);y+=46;
+ RT.forEach((n,i)=>{t(n,M,y+23,25,'600',TX);t(rp(tot[i]),W-M,y+23,25,'600',TX,'right');bar(M,y+31,IW,12,tot[i]/mx,GR);y+=52});
+ /* ---- TANDA TANGAN (tinggi tetap di bawah) ---- */
+ const SG=H-262;
+ y+=10;const avail=SG-14-(y+46),nM=Math.max(0,Math.min(6,allM.length,Math.floor(avail/56))),ms=allM.slice(-nM),mm=Math.max(...ms.flatMap(m=>[mon[m].i,mon[m].o]),1);
+ t('Per Bulan'+(allM.length>ms.length?' ('+ms.length+' bulan terakhir)':''),M,y+28,29,'700',TX);y+=44;
+ if(!ms.length)t('Belum ada transaksi.',M,y+24,23,'400',MU);
+ const rh=ms.length?Math.min(84,Math.floor((SG-14-y)/ms.length)):0;
+ ms.forEach(m=>{const[yy,mo]=m.split('-');t(BL[mo-1]+' '+yy,M,y+20,24,'600',TX);
+  g.font='600 21px '+F;const kt='Keluar '+rp(mon[m].o),mt='Masuk '+rp(mon[m].i);const kw=g.measureText(kt).width;
+  t(kt,W-M,y+20,21,'600',RD,'right');t(mt,W-M-kw-24,y+20,21,'600',GR,'right');
+  bar(M,y+27,IW,10,mon[m].i/mm,GR);bar(M,y+41,IW,10,mon[m].o/mm,RD);y+=rh});
+ g.fillStyle=DG;g.fillRect(M,SG,IW,2);
+ t(KOP.kota+', '+tgl(today()),W-M,SG+40,24,'400',TX,'right',FS);
+ const cols=[['Ketua',KOP.ketua],['Sekretaris',KOP.sekretaris],['Bendahara',KOP.bendahara]],cwid=IW/3;
+ cols.forEach((k,i)=>{const x=M+cwid*i+cwid/2;t(k[0],x,SG+80,24,'600',TX,'center',FS);
+  if(k[1]){t(k[1],x,SG+184,24,'700',TX,'center',FS);g.font='700 24px '+FS;const nw=g.measureText(k[1]).width;g.fillStyle=TX;g.fillRect(x-nw/2,SG+190,nw,2)}
+  else t('(............................)',x,SG+184,24,'400',TX,'center',FS)});
+ g.fillStyle=DG;g.fillRect(0,H-56,W,56);
+ t('Jazakumullahu khairan atas infaq dan sedekah Bapak/Ibu warga.  |  Rincian: '+location.href.split(/[?#]/)[0],W/2,H-22,20,'500','#fff','center');
  return c}
 async function unduhInfo(fmt){
- let c;try{c=infoCanvas()}catch(e){return info('Gagal membuat poster',esc(e.message||''))}
+ let c;try{c=infoCanvas(await muatLogo())}catch(e){return info('Gagal membuat poster',esc(e.message||''))}
  const d=today();
  if(fmt=='png'){const bl=await new Promise(r=>c.toBlob(r,'image/png'));if(!bl)return info('Gagal','Gambar tidak berhasil dibuat.');return saveFile('Info-Kas-Masjid-'+d+'.png',bl)}
  const J=window.jspdf;if(!J||!J.jsPDF)return info('PDF belum siap','Pustaka PDF gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman. Anda juga bisa memakai tombol Gambar (PNG).');
