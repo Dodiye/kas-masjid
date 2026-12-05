@@ -79,8 +79,8 @@ window.addEventListener('error',function(e){var a=document.getElementById('app')
 const SUPABASE_URL='https://ylfgeflhyvonvxwseama.supabase.co',SUPABASE_KEY='sb_publishable_FPntsGpmjYZeD_u5d2hjWQ_V4_-zxi_';
 /* ================================================== */
 /* ====== DATA KOP SURAT (boleh diedit; kosongkan teks '' bila tidak dipakai) ====== */
-const KOP={nama:'PANITIA PEMBANGUNAN MASJID NURUL IMAN',lokasi:'DUSUN SENGGIGI',alamat:'',kontak:'',
- ketua:'',sekretaris:'',bendahara:'',kota:'Senggigi'};
+const KOP={nama:'Masjid Nurul Iman Dusun Senggigi',alamat:'Dusun Senggigi, Desa Senggigi Kec Batulayar Lobar. NTB.',kontak:'',
+ ketua:'Juwaedi Achsan, S.Pd',sekretaris:'',bendahara:'Juandi Rizki, S.Sos',kota:'Senggigi'};
 /* =============================================================================== */
 const RT=['RT 01','RT 02','RT 03','RT 04','RT 05','RT 06','Luar Dusun/Umum'];
 const CI=['Infaq/Sedekah Warga','Donatur Tetap','Donasi Perantau','Kotak Amal/Jumat','Hasil Usaha/Lelang','Bantuan/Hibah','Lainnya'];
@@ -275,16 +275,15 @@ function infoCanvas(logo){
  const bar=(x,y,w,h,r,col)=>{rr(x,y,w,h,h/2,TK);if(r>0)rr(x,y,Math.max(w*Math.min(r,1),h),h,h/2,col)};
  g.fillStyle='#fff';g.fillRect(0,0,W,H);
  /* ---- KOP SURAT ---- */
- const LS=170,hasLogo=!!logo;if(hasLogo)g.drawImage(logo,M,34,LS,LS);
- const cx=hasLogo?(M+LS+(W-M))/2:W/2;
- const MW=W-M-(M+LS+30)-10,fit=(s,sz,wt)=>{while(sz>14){g.font=wt+' '+sz+'px '+FS;if(g.measureText(s).width<=MW)break;sz--}return sz};
- const sub=[KOP.alamat,KOP.kontak].filter(Boolean),off=sub.length?0:16;
- t(KOP.nama,cx,86+off,fit(KOP.nama,38,'700'),'700',DG,'center',FS);t(KOP.lokasi,cx,136+off,fit(KOP.lokasi,34,'700'),'700',DG,'center',FS);
- if(sub.length){const ss=sub.join('  |  ');t(ss,cx,174,fit(ss,22,'400'),'400',MU,'center',FS)}
+ const LS=150,hasLogo=!!logo,tx0=hasLogo?M+LS+34:M;if(hasLogo)g.drawImage(logo,M,38,LS,LS);
+ const MW=W-M-tx0,fit=(q,sz,wt)=>{while(sz>14){g.font=wt+' '+sz+'px '+F;if(g.measureText(q).width<=MW)break;sz--}return sz};
+ const sub=[KOP.alamat,KOP.kontak].filter(Boolean).join('  |  '),ty=sub?104:126;
+ t(KOP.nama,tx0,ty,fit(KOP.nama,48,'700'),'700',DG,'left');
+ if(sub)t(sub,tx0,ty+52,fit(sub,30,'400'),'400','#111','left');
  g.fillStyle=DG;g.fillRect(M,220,IW,7);g.fillRect(M,232,IW,2);
  /* ---- JUDUL ---- */
  t('PENGUMUMAN',W/2,284,38,'700',TX,'center',FS);const tw=(g.font='700 38px '+FS,g.measureText('PENGUMUMAN').width);g.fillStyle=TX;g.fillRect(W/2-tw/2,292,tw,3);
- t('Informasi Kas Pembangunan Masjid Nurul Iman Senggigi',W/2,334,28,'600',TX,'center',FS);
+ t('Informasi Kas Panitia Pembangunan Masjid Nurul Iman Senggigi',W/2,334,28,'600',TX,'center',FS);
  t('Data per '+tgl(today())+'  |  RT 01 - RT 06 Dusun Senggigi',W/2,370,23,'400',MU,'center');
  /* ---- ISI ---- */
  let y=396;
