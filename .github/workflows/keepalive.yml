@@ -22,9 +22,10 @@ jobs:
           KEY: ${{ secrets.SUPABASE_KEY }}
         run: |
           set -euo pipefail
-          test -n "$URL" && test -n "$KEY" || { echo "Secret SUPABASE_URL / SUPABASE_KEY belum diisi"; exit 1; }
+          [ -n "$URL" ] || { echo "Secret SUPABASE_URL belum diisi atau namanya salah"; exit 1; }
+          [ -n "$KEY" ] || { echo "Secret SUPABASE_KEY belum diisi atau namanya salah (harus persis SUPABASE_KEY, di Repository secrets)"; exit 1; }
           curl --fail --silent --show-error --retry 3 --retry-delay 10 \
-            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            -H "apikey: $KEY" \
             "${URL%/}/rest/v1/pengaturan?select=id&limit=1"
           echo
           echo "Ping berhasil: $(date -u +%FT%TZ)"
