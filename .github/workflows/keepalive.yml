@@ -35,4 +35,6 @@ jobs:
       - name: Perpanjang jadwal agar tidak dinonaktifkan GitHub
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow enable keepalive.yml --repo "$GITHUB_REPOSITORY" || echo "Gagal memperpanjang (tidak fatal)"
+        run: |
+          gh workflow enable keepalive.yml --repo "$GITHUB_REPOSITORY" || echo "Gagal memperpanjang keepalive (tidak fatal)"
+          gh workflow enable backup.yml --repo "$GITHUB_REPOSITORY" || echo "Gagal memperpanjang backup (tidak fatal)"
