@@ -263,7 +263,7 @@ function dash(){
  const tot=RT.map((n,i)=>({n,v:S.tx.filter(x=>x.t=='in'&&x.rt===i).reduce((s,x)=>s+x.a,0)}));
  const ex={};S.tx.filter(x=>x.t=='out').forEach(x=>ex[x.c]=(ex[x.c]||0)+x.a);const exl=Object.keys(ex).map(n=>({n,v:ex[n]})).sort((x,y)=>y.v-x.v);
  const last=[...S.tx].sort((x,y)=>x.d<y.d?1:x.d>y.d?-1:(x.ts<y.ts?1:x.ts>y.ts?-1:0)).slice(0,10);
- return `<div class="dg"><div class="dl">${admin?`<div class="card o0" style="border-color:var(--pr)">🟢 Masuk sebagai <b>${esc(me||'Bendahara')}</b><br><small class="k">${esc(mail)}${me?'':' · belum ada nama tampilan (atur di menu Atur)'}</small></div>`:''}${admin&&bkDue()?`<div class="card o0" style="border-color:var(--out)">⚠️ Sudah waktunya backup bulanan. <button class="x" style="color:var(--pr)" onclick="go('set')">Buka menu Atur</button></div>`:''}
+ return `<div class="dg"><div class="dl">${admin?`<div class="card o0" style="border-color:var(--pr)">🟢 Masuk sebagai <b>${esc(me||'Bendahara')}</b><br><small class="k">${esc(mail)}${me?'':' · belum ada nama tampilan (atur di menu Atur)'}</small></div>`:''}
  <div class="card hero o1"><div class="k">Saldo Kas Saat Ini</div><div class="v">${rp(a-b)}</div>
   <div class="hm"><div><div class="k">Terkumpul</div><b>${rp(a)}</b><div class="k">dari target ${rp(S.target)}</div><span class="pc">${pc1(p)}% tercapai</span></div>${mosque(p,an)}</div></div>
  <div class="g2 o2"><div class="card st in"><span class="ic">${IC.in}</span><div><div class="k">Uang masuk</div><div class="v" style="color:var(--tx)">${rp(a)}</div></div></div>
@@ -504,9 +504,7 @@ function set(){return `<div class="card"><h2>Pengaturan</h2><label>Nama tampilan
 async function setTarget(v){v=+v;if(!(v>0))return;if(await db(()=>sb.from('pengaturan').upsert({id:1,target:v})))await refresh()}
 async function setPass(v){if(v.length<8){info('Terlalu pendek','Kata sandi minimal 8 karakter.');return}if(await db(()=>sb.auth.updateUser({password:v})))info('Berhasil','Kata sandi sudah diganti.')}
 function bkAt(){try{return localStorage.getItem('kas_bk')||''}catch(e){return ''}}
-function bkDue(){const t=bkAt();return !t||(Date.now()-new Date(t))/864e5>=30}
-function lastBk(){const t=bkAt();if(!t)return '⚠️ Belum pernah backup dari perangkat ini. Disarankan backup tiap bulan.';
- const h=Math.floor((Date.now()-new Date(t))/864e5);return 'Backup terakhir dari perangkat ini: '+tgl(ymd(new Date(t)))+' ('+(h<=0?'hari ini':h+' hari lalu')+')'+(h>=30?' ⚠️ sudah waktunya backup bulanan.':'.')}
+function lastBk(){const t=bkAt();return '✅ Backup otomatis berjalan setiap minggu ke penyimpanan pribadi (GitHub). '+(t?'Backup manual terakhir dari perangkat ini: '+tgl(ymd(new Date(t)))+'.':'Backup manual dari perangkat ini bersifat tambahan, tidak wajib.')}
 function backup(){const j=JSON.stringify({aplikasi:'kas-masjid-nurul-iman',versi:2,dibuat:new Date().toISOString(),target:S.target,transaksi:S.tx},null,1);
  saveFile('Backup-Kas-Masjid-'+today()+'.json',j,'Backup Data','Tekan Salin, lalu simpan teks ini.',j);
  try{localStorage.setItem('kas_bk',new Date().toISOString())}catch(e){}render()}
